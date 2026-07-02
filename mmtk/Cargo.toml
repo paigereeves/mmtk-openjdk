@@ -17,6 +17,7 @@ crate-type = ["cdylib"]
 panic = "abort"
 
 [profile.release]
+debug = true
 lto = true
 
 # Metadata for the OpenJDK repository
