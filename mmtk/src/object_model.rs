@@ -80,8 +80,14 @@ impl<const COMPRESSED: bool> ObjectModel<OpenJDK<COMPRESSED>> for VMObjectModel<
         0
     }
 
-    fn get_type_descriptor(_reference: ObjectReference) -> &'static [i8] {
-        unimplemented!()
+    /// Returns the klass name, e.g. `java/lang/String` or `[B`. Not NUL-terminated.
+    fn get_type_descriptor(reference: ObjectReference) -> &'static [i8] {
+        // Symbol layout: u4 _hash_and_refcount, u2 _length, u1 _body[].
+        let symbol = Oop::from(reference).klass::<COMPRESSED>().name.to_address();
+        unsafe {
+            let len = (symbol + 4usize).load::<u16>() as usize;
+            std::slice::from_raw_parts((symbol + 6usize).to_ptr::<i8>(), len)
+        }
     }
 
     fn ref_to_object_start(object: ObjectReference) -> Address {

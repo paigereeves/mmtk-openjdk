@@ -64,6 +64,9 @@ impl<const COMPRESSED: bool> Scanning<OpenJDK<COMPRESSED>> for VMScanning {
         mut factory: impl RootsWorkFactory<OpenJDKSlot<COMPRESSED>>,
     ) {
         let tls = mutator.get_tls();
+        // JavaThread::oops_do: stack frames, JNI local and active handles, threadObj, pending
+        // exception, vm_result, JVMTI state, etc.
+        factory.set_root_label("<root: Java threads>");
         unsafe {
             ((*UPCALLS).scan_roots_in_mutator_thread)(to_slots_closure(&mut factory), tls);
         }

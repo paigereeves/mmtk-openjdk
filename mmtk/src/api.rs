@@ -80,6 +80,8 @@ pub extern "C" fn openjdk_gc_init(calls: *const OpenJDK_Upcalls) {
     unsafe { UPCALLS = calls };
     crate::abi::validate_memory_layouts();
 
+    assert!(!cfg!(feature = "mark_bit_in_header"));
+
     // We don't really need this, as we can dynamically set plans. However, for compatability of our CI scripts,
     // we allow selecting a plan using feature at build time.
     // We should be able to remove this very soon.

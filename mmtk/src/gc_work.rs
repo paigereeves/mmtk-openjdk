@@ -10,7 +10,7 @@ use mmtk::vm::*;
 use mmtk::MMTK;
 
 macro_rules! scan_roots_work {
-    ($struct_name: ident, $func_name: ident) => {
+    ($struct_name: ident, $func_name: ident, $root_label: literal) => {
         pub struct $struct_name<VM: VMBinding, F: RootsWorkFactory<VM::VMSlot>> {
             factory: F,
             _p: std::marker::PhantomData<VM>,
@@ -27,6 +27,7 @@ macro_rules! scan_roots_work {
 
         impl<VM: VMBinding, F: RootsWorkFactory<VM::VMSlot>> GCWork<VM> for $struct_name<VM, F> {
             fn do_work(&mut self, _worker: &mut GCWorker<VM>, _mmtk: &'static MMTK<VM>) {
+                self.factory.set_root_label($root_label);
                 unsafe {
                     ((*UPCALLS).$func_name)(to_slots_closure(&mut self.factory));
                 }
@@ -37,11 +38,22 @@ macro_rules! scan_roots_work {
 
 scan_roots_work!(
     ScanClassLoaderDataGraphRoots,
-    scan_class_loader_data_graph_roots
+    scan_class_loader_data_graph_roots,
+    "<root: ClassLoaderData graph>"
 );
-scan_roots_work!(ScanOopStorageSetRoots, scan_oop_storage_set_roots);
-scan_roots_work!(ScanWeakProcessorRoots, scan_weak_processor_roots);
-scan_roots_work!(ScanVMThreadRoots, scan_vm_thread_roots);
+// Strong OopStorages: JNI global handles, VM global handles, etc.
+scan_roots_work!(
+    ScanOopStorageSetRoots,
+    scan_oop_storage_set_roots,
+    "<root: strong OopStorages (JNI globals, VM globals)>"
+);
+// Weak OopStorages (JNI weak globals, StringTable, ResolvedMethodTable, ...), scanned as strong.
+scan_roots_work!(
+    ScanWeakProcessorRoots,
+    scan_weak_processor_roots,
+    "<root: weak OopStorages (JNI weak globals, StringTable, ...)>"
+);
+scan_roots_work!(ScanVMThreadRoots, scan_vm_thread_roots, "<root: VM thread>");
 
 pub struct ScanCodeCacheRoots<const COMPRESSED: bool, F: RootsWorkFactory<OpenJDKSlot<COMPRESSED>>>
 {
@@ -64,6 +76,7 @@ impl<const COMPRESSED: bool, F: RootsWorkFactory<OpenJDKSlot<COMPRESSED>>>
         worker: &mut GCWorker<OpenJDK<COMPRESSED>>,
         mmtk: &'static MMTK<OpenJDK<COMPRESSED>>,
     ) {
+        self.factory.set_root_label("<root: code cache>");
         let is_current_gc_nursery = mmtk
             .get_plan()
             .generational()
